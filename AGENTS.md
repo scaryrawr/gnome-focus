@@ -10,7 +10,7 @@
 
 ## Build, Test, and Development Commands
 
-Use Node 22 and pnpm 11, matching CI. `package.json` pins the exact package-manager version; use pnpm for
+Use Node 26 and pnpm 11, matching CI. `package.json` pins the exact package-manager version; use pnpm for
 all dependency and script commands.
 
 - `pnpm install --frozen-lockfile` installs exactly the locked dependencies.
