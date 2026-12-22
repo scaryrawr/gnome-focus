@@ -2,9 +2,9 @@ import type { Extension } from '@girs/gnome-shell/extensions/extension';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-type ExtensionMetadata = Extension['metadata'];
+export type ExtensionMetadata = Extension['metadata'];
 
-type ConfigName = 'special_focus.json' | 'ignore_focus.json';
+export type ConfigName = 'special_focus.json' | 'ignore_focus.json';
 
 function query_file_type(file: Gio.File, cancellable: Gio.Cancellable): Promise<Gio.FileType> {
   return new Promise((resolve, reject) => {
@@ -45,30 +45,45 @@ function is_io_error(error: unknown, code: number): boolean {
   return error instanceof GLib.Error && error.matches(Gio.IOErrorEnum, code);
 }
 
-async function resolve_configuration_dir(
+async function query_file_type_or_missing(
+  file: Gio.File,
+  cancellable: Gio.Cancellable
+): Promise<Gio.FileType | undefined> {
+  try {
+    const file_type = await query_file_type(file, cancellable);
+    return cancellable.is_cancelled() ? undefined : file_type;
+  } catch (error) {
+    if (is_io_error(error, Gio.IOErrorEnum.NOT_FOUND) || is_io_error(error, Gio.IOErrorEnum.CANCELLED)) {
+      return undefined;
+    }
+    console.warn(`Failed to inspect ${file.get_path() ?? file.get_uri()}: ${error}`);
+    return undefined;
+  }
+}
+
+/** Resolves the configuration directory, preferring the UUID path over the legacy path. */
+export async function resolve_configuration_dir(
   metadata: ExtensionMetadata,
   cancellable: Gio.Cancellable
 ): Promise<string | undefined> {
   const config_dir = GLib.get_user_config_dir();
   const preferred_dir = GLib.build_filenamev([config_dir, metadata.uuid]);
   const legacy_dir = GLib.build_filenamev([config_dir, metadata.name]);
-  const preferred_file = Gio.File.new_for_path(preferred_dir);
 
-  try {
-    const file_type = await query_file_type(preferred_file, cancellable);
-    if (cancellable.is_cancelled()) {
-      return undefined;
-    }
-    return file_type === Gio.FileType.DIRECTORY ? preferred_dir : legacy_dir;
-  } catch (error) {
-    if (is_io_error(error, Gio.IOErrorEnum.CANCELLED)) {
-      return undefined;
-    }
-    if (!is_io_error(error, Gio.IOErrorEnum.NOT_FOUND)) {
-      console.warn(`Failed to inspect configuration directory ${preferred_dir}: ${error}`);
-    }
-    return legacy_dir;
+  const preferred_type = await query_file_type_or_missing(Gio.File.new_for_path(preferred_dir), cancellable);
+  if (cancellable.is_cancelled()) {
+    return undefined;
   }
+  if (preferred_type === Gio.FileType.DIRECTORY) {
+    return preferred_dir;
+  }
+
+  const legacy_type = await query_file_type_or_missing(Gio.File.new_for_path(legacy_dir), cancellable);
+  if (cancellable.is_cancelled()) {
+    return undefined;
+  }
+
+  return legacy_type === Gio.FileType.DIRECTORY ? legacy_dir : preferred_dir;
 }
 
 function parse_config(content: Uint8Array, file_path: string): string[] | undefined {
@@ -116,5 +131,58 @@ export async function load_config(
 
     console.warn(`Failed to read configuration file ${file_path}: ${error}`);
     return undefined;
+  }
+}
+
+/** Resolves the configuration directory and creates it when missing so it can be watched or written. */
+export async function ensure_config_dir(
+  metadata: ExtensionMetadata,
+  cancellable: Gio.Cancellable
+): Promise<string | undefined> {
+  const config_dir = await resolve_configuration_dir(metadata, cancellable);
+  if (!config_dir || cancellable.is_cancelled()) {
+    return undefined;
+  }
+
+  try {
+    Gio.File.new_for_path(config_dir).make_directory_with_parents(null);
+  } catch (error) {
+    if (!is_io_error(error, Gio.IOErrorEnum.EXISTS)) {
+      console.warn(`Failed to create configuration directory ${config_dir}: ${error}`);
+    }
+  }
+
+  return cancellable.is_cancelled() ? undefined : config_dir;
+}
+
+/** Writes a string-list configuration file, creating its directory when needed. */
+export function save_config(config_dir: string, name: ConfigName, criteria: readonly string[]): boolean {
+  try {
+    Gio.File.new_for_path(config_dir).make_directory_with_parents(null);
+  } catch (error) {
+    if (!is_io_error(error, Gio.IOErrorEnum.EXISTS)) {
+      console.warn(`Failed to create configuration directory ${config_dir}: ${error}`);
+      return false;
+    }
+  }
+
+  const file_path = GLib.build_filenamev([config_dir, name]);
+  const contents = new TextEncoder().encode(`${JSON.stringify(criteria, null, 2)}\n`);
+  try {
+    const [success] = Gio.File.new_for_path(file_path).replace_contents(
+      contents,
+      null,
+      false,
+      Gio.FileCreateFlags.NONE,
+      null
+    );
+    if (!success) {
+      console.warn(`Failed to write configuration file ${file_path}`);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.warn(`Failed to write configuration file ${file_path}: ${error}`);
+    return false;
   }
 }

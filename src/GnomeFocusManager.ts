@@ -62,14 +62,18 @@ export class GnomeFocusManager {
   active_window_actor: Meta.WindowActor | undefined;
   private special_focus_windows: string[];
   private excluded_windows: string[];
+  private legacy_special_focus: string[] | undefined;
+  private legacy_ignore_inactive: string[] | undefined;
   private readonly owned_window_states = new Map<Meta.WindowActor, OwnedWindowState>();
 
   constructor(
     readonly settings: FocusSettings,
-    readonly legacy_special_focus: string[] | undefined,
-    readonly legacy_ignore_inactive: string[] | undefined,
+    legacy_special_focus: string[] | undefined,
+    legacy_ignore_inactive: string[] | undefined,
     readonly pending_window_actors: ReadonlySet<Meta.WindowActor>
   ) {
+    this.legacy_special_focus = legacy_special_focus;
+    this.legacy_ignore_inactive = legacy_ignore_inactive;
     this.special_focus_windows = settings.special_focus_windows;
     this.excluded_windows = settings.excluded_windows;
     settings.on('focus-opacity', this.update_focused_window_opacity);
@@ -384,8 +388,7 @@ export class GnomeFocusManager {
     }
   };
 
-  update_special_focus_windows = (criteria: string[]): void => {
-    this.special_focus_windows = criteria;
+  private apply_special_focus_change(): void {
     if (!this.active_window_actor) {
       return;
     }
@@ -394,11 +397,9 @@ export class GnomeFocusManager {
       ? this.settings.special_focus_opacity
       : this.settings.focus_opacity;
     this.set_opacity(this.active_window_actor, opacity);
-  };
+  }
 
-  update_excluded_windows = (criteria: string[]): void => {
-    this.excluded_windows = criteria;
-
+  private apply_exclusions_change(): void {
     for (const window_actor of global.get_window_actors()) {
       if (!window_actor.is_destroyed() && this.is_ignored(window_actor)) {
         this.restore_window_actor(window_actor);
@@ -406,6 +407,26 @@ export class GnomeFocusManager {
     }
 
     this.refresh(this.pending_window_actors);
+  }
+
+  update_special_focus_windows = (criteria: string[]): void => {
+    this.special_focus_windows = criteria;
+    this.apply_special_focus_change();
+  };
+
+  update_legacy_special_focus = (criteria: string[] | undefined): void => {
+    this.legacy_special_focus = criteria;
+    this.apply_special_focus_change();
+  };
+
+  update_excluded_windows = (criteria: string[]): void => {
+    this.excluded_windows = criteria;
+    this.apply_exclusions_change();
+  };
+
+  update_legacy_ignore_inactive = (criteria: string[] | undefined): void => {
+    this.legacy_ignore_inactive = criteria;
+    this.apply_exclusions_change();
   };
 
   /** Reconciles ready window actors with Mutter's current focus state. */

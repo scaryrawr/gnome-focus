@@ -32,7 +32,8 @@ extension is enabled.
 Existing JSON lists remain supported and are merged with the corresponding preferences. Focus reads them from
 `~/.config/focus@scaryrawr.github.io/`, falling back to the legacy `~/.config/Focus/` directory when the preferred
 directory is absent. Each file must contain a JSON array of strings; invalid files are ignored with a warning in
-the GNOME Shell log.
+the GNOME Shell log. Use the **Config Files** preferences page to edit both lists; changes are saved immediately
+and applied by the running extension without restarting it.
 
 `special_focus.json` adds special focus windows:
 

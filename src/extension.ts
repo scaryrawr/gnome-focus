@@ -2,18 +2,51 @@ import Gio from 'gi://Gio';
 import Meta from 'gi://Meta';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import { load_config } from './config.js';
+import { ensure_config_dir, load_config, type ConfigName } from './config.js';
 import { GnomeFocusManager, is_valid_window_type } from './GnomeFocusManager.js';
 
 import { get_settings } from './settings.js';
 
 export default class GnomeFocus extends Extension {
   private config_cancellable: Gio.Cancellable | undefined;
+  private config_monitor: Gio.FileMonitor | undefined;
   private focus_manager: GnomeFocusManager | undefined;
   private pending_window_actors: Set<Meta.WindowActor> | undefined;
 
   private focus_changed = (): void => {
     this.focus_manager?.refresh(this.pending_window_actors);
+  };
+
+  private on_config_changed = (
+    _monitor: Gio.FileMonitor,
+    file: Gio.File,
+    _other_file: Gio.File | null,
+    _event_type: Gio.FileMonitorEvent
+  ): void => {
+    const criterion_file = file.get_basename();
+    if (criterion_file === 'special_focus.json') {
+      void this.reload_config_list('special_focus.json');
+    } else if (criterion_file === 'ignore_focus.json') {
+      void this.reload_config_list('ignore_focus.json');
+    }
+  };
+
+  private reload_config_list = async (name: ConfigName): Promise<void> => {
+    const cancellable = this.config_cancellable;
+    if (!cancellable || cancellable.is_cancelled()) {
+      return;
+    }
+
+    const criteria = await load_config(this.metadata, name, cancellable);
+    if (this.config_cancellable !== cancellable || cancellable.is_cancelled()) {
+      return;
+    }
+
+    if (name === 'special_focus.json') {
+      this.focus_manager?.update_legacy_special_focus(criteria);
+    } else {
+      this.focus_manager?.update_legacy_ignore_inactive(criteria);
+    }
   };
 
   private window_created = (_display: Meta.Display, window: Meta.Window): void => {
@@ -48,6 +81,11 @@ export default class GnomeFocus extends Extension {
     const cancellable = new Gio.Cancellable();
     this.config_cancellable = cancellable;
 
+    const config_dir = await ensure_config_dir(this.metadata, cancellable);
+    if (this.config_cancellable !== cancellable || cancellable.is_cancelled() || !config_dir) {
+      return;
+    }
+
     const [special_focus, ignore_focus] = await Promise.all([
       load_config(this.metadata, 'special_focus.json', cancellable),
       load_config(this.metadata, 'ignore_focus.json', cancellable)
@@ -56,7 +94,6 @@ export default class GnomeFocus extends Extension {
     if (this.config_cancellable !== cancellable || cancellable.is_cancelled()) {
       return;
     }
-    this.config_cancellable = undefined;
 
     const settings = get_settings(this.getSettings());
     settings.normalize_special_focus_windows();
@@ -73,12 +110,34 @@ export default class GnomeFocus extends Extension {
       this
     );
 
+    this.setup_config_monitor(config_dir);
+
     this.focus_manager.refresh();
+  }
+
+  private setup_config_monitor(config_dir: string): void {
+    try {
+      const monitor = Gio.File.new_for_path(config_dir).monitor_directory(Gio.FileMonitorFlags.NONE, null);
+      if (monitor) {
+        this.config_monitor = monitor;
+        monitor.connectObject('changed', this.on_config_changed, this);
+      } else {
+        console.warn(`Failed to monitor configuration directory ${config_dir}`);
+      }
+    } catch (error) {
+      console.warn(`Failed to monitor configuration directory ${config_dir}: ${error}`);
+    }
   }
 
   disable() {
     this.config_cancellable?.cancel();
     this.config_cancellable = undefined;
+
+    if (this.config_monitor) {
+      this.config_monitor.disconnectObject(this);
+      this.config_monitor.cancel();
+      this.config_monitor = undefined;
+    }
 
     global.display.disconnectObject(this);
 

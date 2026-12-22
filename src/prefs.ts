@@ -1,9 +1,18 @@
 import Adw from 'gi://Adw';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 
 import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import { FocusSettings, get_settings, normalize_window_criterion } from './settings.js';
+import {
+  load_config,
+  resolve_configuration_dir,
+  save_config,
+  type ConfigName,
+  type ExtensionMetadata
+} from './config.js';
+import { FocusSettings, get_settings, normalize_window_criterion, normalize_window_criteria } from './settings.js';
 
 type PercentageRowOptions = {
   title: string;
@@ -106,9 +115,8 @@ function add_appearance_page(window: Adw.PreferencesWindow, settings: FocusSetti
   window.add(page);
 }
 
-type WindowListPageOptions = {
-  title: string;
-  icon_name: string;
+type WindowListGroupOptions = {
+  group_title: string;
   description: string;
   entry_title: string;
   row_subtitle: string;
@@ -121,7 +129,7 @@ type WindowListPageOptions = {
 function add_window_criterion_row(
   group: Adw.PreferencesGroup,
   criterion: string,
-  options: WindowListPageOptions,
+  options: WindowListGroupOptions,
   on_removed: () => void
 ): void {
   const row = new Adw.ActionRow({
@@ -146,14 +154,10 @@ function add_window_criterion_row(
   group.add(row);
 }
 
-/** Adds a preferences page for one GSettings-backed exact-match window list. */
-function add_window_list_page(window: Adw.PreferencesWindow, options: WindowListPageOptions): void {
-  const page = new Adw.PreferencesPage({
-    title: options.title,
-    icon_name: options.icon_name
-  });
+/** Adds a preferences group for one exact-match window list. */
+function add_window_list_group(page: Adw.PreferencesPage, options: WindowListGroupOptions): void {
   const group = new Adw.PreferencesGroup({
-    title: 'Exact Matches',
+    title: options.group_title,
     description: options.description
   });
   const entry_row = new Adw.EntryRow({
@@ -195,14 +199,16 @@ function add_window_list_page(window: Adw.PreferencesWindow, options: WindowList
   }
 
   page.add(group);
-  window.add(page);
 }
 
 /** Adds the editor for windows that remain transparent while focused. */
 function add_special_focus_page(window: Adw.PreferencesWindow, settings: FocusSettings): void {
-  add_window_list_page(window, {
+  const page = new Adw.PreferencesPage({
     title: 'Special Focus Windows',
-    icon_name: 'starred-symbolic',
+    icon_name: 'starred-symbolic'
+  });
+  add_window_list_group(page, {
+    group_title: 'Exact Matches',
     description:
       'Special focus windows use the special focused opacity while active. Matching is exact and case-sensitive against WM_CLASS, its instance, or the full window title.',
     entry_title: 'Add WM_CLASS, instance, or title',
@@ -211,13 +217,17 @@ function add_special_focus_page(window: Adw.PreferencesWindow, settings: FocusSe
     set_criteria: criteria => settings.set_special_focus_windows(criteria),
     normalize_criteria: () => settings.normalize_special_focus_windows()
   });
+  window.add(page);
 }
 
 /** Adds the editor for windows excluded from all focus effects. */
 function add_exclusions_page(window: Adw.PreferencesWindow, settings: FocusSettings): void {
-  add_window_list_page(window, {
+  const page = new Adw.PreferencesPage({
     title: 'Excluded Windows',
-    icon_name: 'action-unavailable-symbolic',
+    icon_name: 'action-unavailable-symbolic'
+  });
+  add_window_list_group(page, {
+    group_title: 'Exact Matches',
     description:
       'Excluded windows keep their normal appearance. Matching is exact and case-sensitive against WM_CLASS, its instance, or the full window title.',
     entry_title: 'Add WM_CLASS, instance, or title',
@@ -226,6 +236,73 @@ function add_exclusions_page(window: Adw.PreferencesWindow, settings: FocusSetti
     set_criteria: criteria => settings.set_excluded_windows(criteria),
     normalize_criteria: () => settings.normalize_excluded_windows()
   });
+  window.add(page);
+}
+
+type ConfigFileGroupOptions = {
+  config_dir: string;
+  file_name: ConfigName;
+  criteria: string[];
+  description: string;
+  row_subtitle: string;
+};
+
+/** Adds a group that reads and writes one legacy JSON window list. */
+function add_config_file_group(page: Adw.PreferencesPage, options: ConfigFileGroupOptions): void {
+  let current_criteria = options.criteria;
+  const file_path = GLib.build_filenamev([options.config_dir, options.file_name]);
+  add_window_list_group(page, {
+    group_title: options.file_name,
+    description: `${options.description} Stored in ${file_path}.`,
+    entry_title: 'Add WM_CLASS, instance, or title',
+    row_subtitle: options.row_subtitle,
+    get_criteria: () => current_criteria,
+    set_criteria: criteria => {
+      const normalized = normalize_window_criteria(criteria);
+      current_criteria = normalized;
+      save_config(options.config_dir, options.file_name, normalized);
+    },
+    normalize_criteria: () => current_criteria
+  });
+}
+
+/** Adds the editor for the legacy JSON window lists stored in the configuration directory. */
+async function add_config_files_page(window: Adw.PreferencesWindow, metadata: ExtensionMetadata): Promise<void> {
+  const cancellable = new Gio.Cancellable();
+  const config_dir = await resolve_configuration_dir(metadata, cancellable);
+  if (!config_dir) {
+    return;
+  }
+
+  const [special_focus, ignore_focus] = await Promise.all([
+    load_config(metadata, 'special_focus.json', cancellable),
+    load_config(metadata, 'ignore_focus.json', cancellable)
+  ]);
+
+  const page = new Adw.PreferencesPage({
+    title: 'Config Files',
+    icon_name: 'text-x-generic-symbolic'
+  });
+
+  add_config_file_group(page, {
+    config_dir,
+    file_name: 'special_focus.json',
+    criteria: normalize_window_criteria(special_focus ?? []),
+    description:
+      'Special focus windows use the special focused opacity while active. These criteria merge with the Special Focus Windows preferences.',
+    row_subtitle: 'Uses special focused opacity when active'
+  });
+
+  add_config_file_group(page, {
+    config_dir,
+    file_name: 'ignore_focus.json',
+    criteria: normalize_window_criteria(ignore_focus ?? []),
+    description:
+      'Excluded windows keep their normal appearance. These criteria merge with the Excluded Windows preferences.',
+    row_subtitle: 'Matches WM_CLASS, WM_CLASS instance, or window title'
+  });
+
+  window.add(page);
 }
 
 export default class GnomeFocusPreferences extends ExtensionPreferences {
@@ -235,5 +312,6 @@ export default class GnomeFocusPreferences extends ExtensionPreferences {
     add_appearance_page(window, settings);
     add_special_focus_page(window, settings);
     add_exclusions_page(window, settings);
+    await add_config_files_page(window, this.metadata);
   }
 }
