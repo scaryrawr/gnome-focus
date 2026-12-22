@@ -189,8 +189,9 @@ export type ConfigSaveResult = {
 
 /**
  * Writes a string-list configuration file, creating its directory when needed. Pass the etag
- * returned by read_config_file to reject the write when the file changed since that read; a
- * conflicting write leaves the file untouched so the caller can reload it instead.
+ * returned by read_config_file to reject the write when the file changed since that read --
+ * including the file being created or deleted in the meantime. A conflicting write leaves the
+ * file untouched so the caller can reload it instead.
  */
 export function save_config(
   config_dir: string,
@@ -208,15 +209,20 @@ export function save_config(
   }
 
   const file_path = GLib.build_filenamev([config_dir, name]);
+  const file = Gio.File.new_for_path(file_path);
   const contents = new TextEncoder().encode(`${JSON.stringify(criteria, null, 2)}\n`);
   try {
-    const [success, new_etag] = Gio.File.new_for_path(file_path).replace_contents(
-      contents,
-      etag,
-      false,
-      Gio.FileCreateFlags.NONE,
-      null
-    );
+    // GIO only compares the etag when the file already exists, so check the two states a
+    // plain etag cannot express: a file created since the read (null etag) or deleted since
+    // the read (non-null etag). Both calls are synchronous, so the window between the check
+    // and the write stays narrow.
+    const file_exists = file.query_exists(null);
+    const should_exist = etag !== null;
+    if (file_exists !== should_exist) {
+      return { outcome: 'conflict', etag: null };
+    }
+
+    const [success, new_etag] = file.replace_contents(contents, etag, false, Gio.FileCreateFlags.NONE, null);
     if (!success) {
       console.warn(`Failed to write configuration file ${file_path}`);
       return { outcome: 'failed', etag: null };
