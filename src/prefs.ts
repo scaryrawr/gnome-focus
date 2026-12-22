@@ -121,9 +121,22 @@ type WindowListGroupOptions = {
   entry_title: string;
   row_subtitle: string;
   get_criteria: () => string[];
-  set_criteria: (criteria: readonly string[]) => void;
+  set_criteria: (criteria: readonly string[]) => boolean;
   normalize_criteria: () => string[];
 };
+
+/** Reports a failed configuration save in the preferences window. */
+function report_save_failure(window: Adw.PreferencesWindow, file_path: string): void {
+  const dialog = new Adw.MessageDialog({
+    transient_for: window,
+    modal: true,
+    heading: 'Could Not Save',
+    body: `Focus could not write changes to ${file_path}. Check that the directory is writable and has space available.`
+  });
+  dialog.add_response('close', '_Close');
+  dialog.set_default_response('close');
+  dialog.present();
+}
 
 /** Adds one removable exact-match window criterion row. */
 function add_window_criterion_row(
@@ -145,7 +158,9 @@ function add_window_criterion_row(
   });
   remove_button.add_css_class('flat');
   remove_button.connect('clicked', () => {
-    options.set_criteria(options.get_criteria().filter(value => value !== criterion));
+    if (!options.set_criteria(options.get_criteria().filter(value => value !== criterion))) {
+      return;
+    }
     group.remove(row);
     on_removed();
   });
@@ -184,7 +199,9 @@ function add_window_list_group(page: Adw.PreferencesPage, options: WindowListGro
       return;
     }
 
-    options.set_criteria([...options.get_criteria(), criterion]);
+    if (!options.set_criteria([...options.get_criteria(), criterion])) {
+      return;
+    }
     add_window_criterion_row(group, criterion, options, update_add_button);
     entry_row.set_text('');
   };
@@ -214,7 +231,10 @@ function add_special_focus_page(window: Adw.PreferencesWindow, settings: FocusSe
     entry_title: 'Add WM_CLASS, instance, or title',
     row_subtitle: 'Uses special focused opacity when active',
     get_criteria: () => settings.special_focus_windows,
-    set_criteria: criteria => settings.set_special_focus_windows(criteria),
+    set_criteria: criteria => {
+      settings.set_special_focus_windows(criteria);
+      return true;
+    },
     normalize_criteria: () => settings.normalize_special_focus_windows()
   });
   window.add(page);
@@ -233,13 +253,17 @@ function add_exclusions_page(window: Adw.PreferencesWindow, settings: FocusSetti
     entry_title: 'Add WM_CLASS, instance, or title',
     row_subtitle: 'Matches WM_CLASS, WM_CLASS instance, or window title',
     get_criteria: () => settings.excluded_windows,
-    set_criteria: criteria => settings.set_excluded_windows(criteria),
+    set_criteria: criteria => {
+      settings.set_excluded_windows(criteria);
+      return true;
+    },
     normalize_criteria: () => settings.normalize_excluded_windows()
   });
   window.add(page);
 }
 
 type ConfigFileGroupOptions = {
+  window: Adw.PreferencesWindow;
   config_dir: string;
   file_name: ConfigName;
   criteria: string[];
@@ -259,8 +283,12 @@ function add_config_file_group(page: Adw.PreferencesPage, options: ConfigFileGro
     get_criteria: () => current_criteria,
     set_criteria: criteria => {
       const normalized = normalize_window_criteria(criteria);
+      if (!save_config(options.config_dir, options.file_name, normalized)) {
+        report_save_failure(options.window, file_path);
+        return false;
+      }
       current_criteria = normalized;
-      save_config(options.config_dir, options.file_name, normalized);
+      return true;
     },
     normalize_criteria: () => current_criteria
   });
@@ -285,6 +313,7 @@ async function add_config_files_page(window: Adw.PreferencesWindow, metadata: Ex
   });
 
   add_config_file_group(page, {
+    window,
     config_dir,
     file_name: 'special_focus.json',
     criteria: normalize_window_criteria(special_focus ?? []),
@@ -294,6 +323,7 @@ async function add_config_files_page(window: Adw.PreferencesWindow, metadata: Ex
   });
 
   add_config_file_group(page, {
+    window,
     config_dir,
     file_name: 'ignore_focus.json',
     criteria: normalize_window_criteria(ignore_focus ?? []),

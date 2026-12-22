@@ -10,6 +10,10 @@ import { get_settings } from './settings.js';
 export default class GnomeFocus extends Extension {
   private config_cancellable: Gio.Cancellable | undefined;
   private config_monitor: Gio.FileMonitor | undefined;
+  private config_reload_generations: Record<ConfigName, number> = {
+    'special_focus.json': 0,
+    'ignore_focus.json': 0
+  };
   private focus_manager: GnomeFocusManager | undefined;
   private pending_window_actors: Set<Meta.WindowActor> | undefined;
 
@@ -37,8 +41,12 @@ export default class GnomeFocus extends Extension {
       return;
     }
 
+    const generation = ++this.config_reload_generations[name];
     const criteria = await load_config(this.metadata, name, cancellable);
     if (this.config_cancellable !== cancellable || cancellable.is_cancelled()) {
+      return;
+    }
+    if (this.config_reload_generations[name] !== generation) {
       return;
     }
 
@@ -86,6 +94,11 @@ export default class GnomeFocus extends Extension {
       return;
     }
 
+    // Watch before the initial reads so changes during startup still generate
+    // events; reloads that land before the manager exists are re-read by the
+    // final sync below.
+    this.setup_config_monitor(config_dir);
+
     const [special_focus, ignore_focus] = await Promise.all([
       load_config(this.metadata, 'special_focus.json', cancellable),
       load_config(this.metadata, 'ignore_focus.json', cancellable)
@@ -110,9 +123,12 @@ export default class GnomeFocus extends Extension {
       this
     );
 
-    this.setup_config_monitor(config_dir);
+    await Promise.all([this.reload_config_list('special_focus.json'), this.reload_config_list('ignore_focus.json')]);
+    if (this.config_cancellable !== cancellable || cancellable.is_cancelled()) {
+      return;
+    }
 
-    this.focus_manager.refresh();
+    this.focus_manager?.refresh();
   }
 
   private setup_config_monitor(config_dir: string): void {
