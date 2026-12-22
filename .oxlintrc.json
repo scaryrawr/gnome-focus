@@ -10,6 +10,7 @@
   },
   "ignorePatterns": ["**/dist/", "**/*.mjs", "**/*.js"],
   "rules": {
+    "array-callback-return": "error",
     "constructor-super": "error",
     "for-direction": "error",
     "getter-return": "error",
@@ -21,6 +22,8 @@
     "no-const-assign": "error",
     "no-constant-binary-expression": "error",
     "no-constant-condition": "error",
+    "no-console": ["error", { "allow": ["warn", "error"] }],
+    "no-constructor-return": "error",
     "no-control-regex": "error",
     "no-debugger": "error",
     "no-delete-var": "error",
@@ -46,16 +49,45 @@
     "no-nonoctal-decimal-escape": "error",
     "no-obj-calls": "error",
     "no-prototype-builtins": "error",
+    "no-promise-executor-return": "error",
     "no-redeclare": "error",
     "no-regex-spaces": "error",
+    "no-restricted-globals": [
+      "error",
+      { "name": "Debugger", "message": "Internal GJS API." },
+      { "name": "GIRepositoryGType", "message": "Internal GJS API." },
+      { "name": "log", "message": "Use console.warn() or console.error() for actionable messages." },
+      { "name": "logError", "message": "Use console.warn() or console.error()." },
+      { "name": "print", "message": "Use console.warn() or console.error() for actionable messages." },
+      { "name": "printerr", "message": "Use console.warn() or console.error()." }
+    ],
+    "no-restricted-properties": [
+      "error",
+      { "object": "imports", "property": "byteArray", "message": "Use TextEncoder and TextDecoder." },
+      { "object": "imports", "property": "lang", "message": "Use ES classes and native JavaScript APIs." },
+      { "object": "imports", "property": "mainloop", "message": "Use GLib sources or GJS timers." },
+      { "object": "imports", "property": "format", "message": "Use template strings." },
+      { "object": "pkg", "property": "initFormat", "message": "Use template strings." },
+      { "object": "Lang", "property": "copyProperties", "message": "Use Object.assign()." },
+      { "object": "Lang", "property": "bind", "message": "Use arrow functions or Function.prototype.bind()." },
+      { "object": "Lang", "property": "Class", "message": "Use ES classes." },
+      {
+        "property": "run_dispose",
+        "message": "Do not force GObject disposal without a justified exception and an explanatory comment."
+      }
+    ],
     "no-self-assign": "error",
+    "no-self-compare": "error",
     "no-setter-return": "error",
     "no-shadow-restricted-names": "error",
     "no-sparse-arrays": "error",
     "no-this-before-super": "error",
+    "no-template-curly-in-string": "error",
     "no-undef": "off",
     "no-unexpected-multiline": "error",
     "no-unreachable": "error",
+    "no-unmodified-loop-condition": "error",
+    "no-unreachable-loop": "error",
     "no-unsafe-finally": "error",
     "no-unsafe-negation": "error",
     "no-unsafe-optional-chaining": "error",
@@ -100,5 +132,76 @@
     "typescript/prefer-as-const": "error",
     "typescript/prefer-namespace-keyword": "error",
     "typescript/triple-slash-reference": "error"
-  }
+  },
+  "overrides": [
+    {
+      "files": ["src/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^gi://(Adw|Gdk|Gtk|Clutter|Meta|Shell|St)(\\?.*)?$",
+                "allowTypeImports": true,
+                "message": "Shared modules must not load GTK or GNOME Shell libraries."
+              },
+              {
+                "group": ["resource:///org/gnome/shell/**", "resource:///org/gnome/Shell/Extensions/**"],
+                "caseSensitive": true,
+                "allowTypeImports": true,
+                "message": "Keep process-specific resources out of shared modules."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/extension.ts", "src/GnomeFocusManager.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^gi://(Adw|Gdk|Gtk)(\\?.*)?$",
+                "allowTypeImports": true,
+                "message": "GTK libraries must not be loaded in the GNOME Shell process."
+              },
+              {
+                "group": ["resource:///org/gnome/Shell/Extensions/**"],
+                "caseSensitive": true,
+                "allowTypeImports": true,
+                "message": "Preferences resources must not be loaded in the GNOME Shell process."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/prefs.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^gi://(Clutter|Meta|Shell|St)(\\?.*)?$",
+                "allowTypeImports": true,
+                "message": "GNOME Shell libraries must not be loaded in the preferences process."
+              },
+              {
+                "group": ["resource:///org/gnome/shell/**"],
+                "caseSensitive": true,
+                "allowTypeImports": true,
+                "message": "GNOME Shell resources must not be loaded in the preferences process."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }
