@@ -6,7 +6,7 @@ import Gtk from 'gi://Gtk';
 import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {
-  load_config,
+  read_config_file,
   resolve_configuration_dir,
   save_config,
   type ConfigName,
@@ -138,13 +138,28 @@ function report_save_failure(window: Adw.PreferencesWindow, file_path: string): 
   dialog.present();
 }
 
+/** Reports that the configuration file changed outside of Focus and the group was reloaded. */
+function report_config_conflict(window: Adw.PreferencesWindow, file_path: string): void {
+  const dialog = new Adw.MessageDialog({
+    transient_for: window,
+    modal: true,
+    heading: 'File Changed Externally',
+    body:
+      `${file_path} was modified outside of Focus while the preferences were open. ` +
+      'The list was reloaded from the file; review it and apply your change again.'
+  });
+  dialog.add_response('close', '_Close');
+  dialog.set_default_response('close');
+  dialog.present();
+}
+
 /** Adds one removable exact-match window criterion row. */
 function add_window_criterion_row(
   group: Adw.PreferencesGroup,
   criterion: string,
   options: WindowListGroupOptions,
-  on_removed: () => void
-): void {
+  on_remove: (row: Adw.ActionRow) => void
+): Adw.ActionRow {
   const row = new Adw.ActionRow({
     title: criterion,
     subtitle: options.row_subtitle,
@@ -161,16 +176,20 @@ function add_window_criterion_row(
     if (!options.set_criteria(options.get_criteria().filter(value => value !== criterion))) {
       return;
     }
-    group.remove(row);
-    on_removed();
+    on_remove(row);
   });
   row.add_suffix(remove_button);
   row.set_activatable_widget(remove_button);
   group.add(row);
+  return row;
 }
 
+type WindowListGroup = {
+  reload_rows: () => void;
+};
+
 /** Adds a preferences group for one exact-match window list. */
-function add_window_list_group(page: Adw.PreferencesPage, options: WindowListGroupOptions): void {
+function add_window_list_group(page: Adw.PreferencesPage, options: WindowListGroupOptions): WindowListGroup {
   const group = new Adw.PreferencesGroup({
     title: options.group_title,
     description: options.description
@@ -187,11 +206,26 @@ function add_window_list_group(page: Adw.PreferencesPage, options: WindowListGro
   entry_row.add_suffix(add_button);
   group.add(entry_row);
 
+  const criterion_rows: Adw.ActionRow[] = [];
+
   const update_add_button = (): void => {
     const criterion = normalize_window_criterion(entry_row.get_text());
     const is_duplicate = criterion ? options.get_criteria().includes(criterion) : false;
     add_button.set_sensitive(!!criterion && !is_duplicate);
     add_button.set_tooltip_text(is_duplicate ? 'Criterion already exists' : 'Add criterion');
+  };
+  const remove_criterion_row = (row: Adw.ActionRow): void => {
+    group.remove(row);
+    const index = criterion_rows.indexOf(row);
+    if (index >= 0) {
+      criterion_rows.splice(index, 1);
+    }
+    update_add_button();
+  };
+  const append_criterion_rows = (): void => {
+    for (const criterion of options.normalize_criteria()) {
+      criterion_rows.push(add_window_criterion_row(group, criterion, options, remove_criterion_row));
+    }
   };
   const add_criterion = (): void => {
     const criterion = normalize_window_criterion(entry_row.get_text());
@@ -202,7 +236,7 @@ function add_window_list_group(page: Adw.PreferencesPage, options: WindowListGro
     if (!options.set_criteria([...options.get_criteria(), criterion])) {
       return;
     }
-    add_window_criterion_row(group, criterion, options, update_add_button);
+    criterion_rows.push(add_window_criterion_row(group, criterion, options, remove_criterion_row));
     entry_row.set_text('');
   };
 
@@ -210,12 +244,20 @@ function add_window_list_group(page: Adw.PreferencesPage, options: WindowListGro
   entry_row.connect('entry-activated', add_criterion);
   add_button.connect('clicked', add_criterion);
   update_add_button();
-
-  for (const criterion of options.normalize_criteria()) {
-    add_window_criterion_row(group, criterion, options, update_add_button);
-  }
+  append_criterion_rows();
 
   page.add(group);
+
+  return {
+    reload_rows: () => {
+      for (const row of criterion_rows) {
+        group.remove(row);
+      }
+      criterion_rows.length = 0;
+      append_criterion_rows();
+      update_add_button();
+    }
+  };
 }
 
 /** Adds the editor for windows that remain transparent while focused. */
@@ -267,6 +309,7 @@ type ConfigFileGroupOptions = {
   config_dir: string;
   file_name: ConfigName;
   criteria: string[];
+  etag: string | null;
   description: string;
   row_subtitle: string;
 };
@@ -274,8 +317,10 @@ type ConfigFileGroupOptions = {
 /** Adds a group that reads and writes one legacy JSON window list. */
 function add_config_file_group(page: Adw.PreferencesPage, options: ConfigFileGroupOptions): void {
   let current_criteria = options.criteria;
+  let current_etag = options.etag;
   const file_path = GLib.build_filenamev([options.config_dir, options.file_name]);
-  add_window_list_group(page, {
+
+  const list_group = add_window_list_group(page, {
     group_title: options.file_name,
     description: `${options.description} Stored in ${file_path}.`,
     entry_title: 'Add WM_CLASS, instance, or title',
@@ -283,12 +328,24 @@ function add_config_file_group(page: Adw.PreferencesPage, options: ConfigFileGro
     get_criteria: () => current_criteria,
     set_criteria: criteria => {
       const normalized = normalize_window_criteria(criteria);
-      if (!save_config(options.config_dir, options.file_name, normalized)) {
-        report_save_failure(options.window, file_path);
+      const result = save_config(options.config_dir, options.file_name, normalized, current_etag);
+      if (result.outcome === 'saved') {
+        current_criteria = normalized;
+        current_etag = result.etag;
+        return true;
+      }
+
+      if (result.outcome === 'conflict') {
+        const reloaded = read_config_file(options.config_dir, options.file_name);
+        current_criteria = normalize_window_criteria(reloaded.criteria ?? []);
+        current_etag = reloaded.etag;
+        list_group.reload_rows();
+        report_config_conflict(options.window, file_path);
         return false;
       }
-      current_criteria = normalized;
-      return true;
+
+      report_save_failure(options.window, file_path);
+      return false;
     },
     normalize_criteria: () => current_criteria
   });
@@ -302,10 +359,8 @@ async function add_config_files_page(window: Adw.PreferencesWindow, metadata: Ex
     return;
   }
 
-  const [special_focus, ignore_focus] = await Promise.all([
-    load_config(metadata, 'special_focus.json', cancellable),
-    load_config(metadata, 'ignore_focus.json', cancellable)
-  ]);
+  const special_focus = read_config_file(config_dir, 'special_focus.json');
+  const ignore_focus = read_config_file(config_dir, 'ignore_focus.json');
 
   const page = new Adw.PreferencesPage({
     title: 'Config Files',
@@ -316,7 +371,8 @@ async function add_config_files_page(window: Adw.PreferencesWindow, metadata: Ex
     window,
     config_dir,
     file_name: 'special_focus.json',
-    criteria: normalize_window_criteria(special_focus ?? []),
+    criteria: normalize_window_criteria(special_focus.criteria ?? []),
+    etag: special_focus.etag,
     description:
       'Special focus windows use the special focused opacity while active. These criteria merge with the Special Focus Windows preferences.',
     row_subtitle: 'Uses special focused opacity when active'
@@ -326,7 +382,8 @@ async function add_config_files_page(window: Adw.PreferencesWindow, metadata: Ex
     window,
     config_dir,
     file_name: 'ignore_focus.json',
-    criteria: normalize_window_criteria(ignore_focus ?? []),
+    criteria: normalize_window_criteria(ignore_focus.criteria ?? []),
+    etag: ignore_focus.etag,
     description:
       'Excluded windows keep their normal appearance. These criteria merge with the Excluded Windows preferences.',
     row_subtitle: 'Matches WM_CLASS, WM_CLASS instance, or window title'

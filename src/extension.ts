@@ -128,7 +128,7 @@ export default class GnomeFocus extends Extension {
       return;
     }
 
-    this.focus_manager?.refresh();
+    this.focus_manager?.refresh(this.pending_window_actors);
   }
 
   private setup_config_monitor(config_dir: string): void {

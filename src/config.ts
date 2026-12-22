@@ -105,6 +105,31 @@ function parse_config(content: Uint8Array, file_path: string): string[] | undefi
   return parsed;
 }
 
+export type ConfigFileContents = {
+  criteria: string[] | undefined;
+  etag: string | null;
+};
+
+/** Reads one configuration file together with its etag so later writes can detect intervening changes. */
+export function read_config_file(config_dir: string, name: ConfigName): ConfigFileContents {
+  const file_path = GLib.build_filenamev([config_dir, name]);
+  const file = Gio.File.new_for_path(file_path);
+  try {
+    const [success, content, etag] = file.load_contents(null);
+    if (!success) {
+      console.warn(`Failed to read configuration file ${file_path}`);
+      return { criteria: undefined, etag: null };
+    }
+    return { criteria: parse_config(content, file_path), etag: etag ?? null };
+  } catch (error) {
+    if (is_io_error(error, Gio.IOErrorEnum.NOT_FOUND)) {
+      return { criteria: undefined, etag: null };
+    }
+    console.warn(`Failed to read configuration file ${file_path}: ${error}`);
+    return { criteria: undefined, etag: null };
+  }
+}
+
 /** Loads an optional string-list configuration, preferring the UUID path over the legacy path. */
 export async function load_config(
   metadata: ExtensionMetadata,
@@ -155,34 +180,53 @@ export async function ensure_config_dir(
   return cancellable.is_cancelled() ? undefined : config_dir;
 }
 
-/** Writes a string-list configuration file, creating its directory when needed. */
-export function save_config(config_dir: string, name: ConfigName, criteria: readonly string[]): boolean {
+export type ConfigSaveOutcome = 'saved' | 'conflict' | 'failed';
+
+export type ConfigSaveResult = {
+  outcome: ConfigSaveOutcome;
+  etag: string | null;
+};
+
+/**
+ * Writes a string-list configuration file, creating its directory when needed. Pass the etag
+ * returned by read_config_file to reject the write when the file changed since that read; a
+ * conflicting write leaves the file untouched so the caller can reload it instead.
+ */
+export function save_config(
+  config_dir: string,
+  name: ConfigName,
+  criteria: readonly string[],
+  etag: string | null
+): ConfigSaveResult {
   try {
     Gio.File.new_for_path(config_dir).make_directory_with_parents(null);
   } catch (error) {
     if (!is_io_error(error, Gio.IOErrorEnum.EXISTS)) {
       console.warn(`Failed to create configuration directory ${config_dir}: ${error}`);
-      return false;
+      return { outcome: 'failed', etag: null };
     }
   }
 
   const file_path = GLib.build_filenamev([config_dir, name]);
   const contents = new TextEncoder().encode(`${JSON.stringify(criteria, null, 2)}\n`);
   try {
-    const [success] = Gio.File.new_for_path(file_path).replace_contents(
+    const [success, new_etag] = Gio.File.new_for_path(file_path).replace_contents(
       contents,
-      null,
+      etag,
       false,
       Gio.FileCreateFlags.NONE,
       null
     );
     if (!success) {
       console.warn(`Failed to write configuration file ${file_path}`);
-      return false;
+      return { outcome: 'failed', etag: null };
     }
-    return true;
+    return { outcome: 'saved', etag: new_etag ?? null };
   } catch (error) {
+    if (is_io_error(error, Gio.IOErrorEnum.WRONG_ETAG)) {
+      return { outcome: 'conflict', etag: null };
+    }
     console.warn(`Failed to write configuration file ${file_path}: ${error}`);
-    return false;
+    return { outcome: 'failed', etag: null };
   }
 }
