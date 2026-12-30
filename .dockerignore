@@ -1,0 +1,10 @@
+**
+!package.json
+!.cua/
+.cua/**
+!.cua/fedora45/
+.cua/fedora45/**
+!.cua/fedora45/Dockerfile
+!.cua/fedora45/desktop.sh
+!.cua/fedora45/image.json
+!.cua/fedora45/upstream.sha256

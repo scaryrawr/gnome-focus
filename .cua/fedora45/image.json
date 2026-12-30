@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "name": "gnome-focus-fedora45",
+  "os": "linux",
+  "description": "Fedora extension-development container: outer X11 automation and nested GNOME Wayland. Not a Workstation login or a promise of per-inner-window automation. Custom fail-fast Bash init is reported as unknown by Cua's init detector.",
+  "outputs": {
+    "rootfs": {
+      "init": "unknown"
+    }
+  },
+  "desktop": {
+    "display": ":1",
+    "resolution": "1440x1000",
+    "user": "cua"
+  },
+  "services": [
+    {
+      "name": "env",
+      "port": 3211,
+      "protocol": "grpc",
+      "component": "cua-spacesd",
+      "readiness": "tcp"
+    },
+    {
+      "name": "viewer",
+      "port": 3211,
+      "protocol": "http",
+      "component": "cua-spacesd",
+      "readiness": "http:/viewer/"
+    },
+    {
+      "name": "env-media",
+      "port": 3212,
+      "protocol": "udp",
+      "component": "cua-spacesd"
+    }
+  ],
+  "fixtures": {
+    "root": "/opt/cua/fixtures",
+    "apps": [
+      {
+        "name": "grid"
+      },
+      {
+        "name": "form"
+      },
+      {
+        "name": "http"
+      },
+      {
+        "name": "tone"
+      },
+      {
+        "name": "avsync"
+      }
+    ]
+  },
+  "audio": {
+    "server": "pipewire + wireplumber + pipewire-pulse",
+    "default_sink": "cua_desktop",
+    "default_source": "cua_mic",
+    "uplink_input_sink": "cua_mic_in"
+  },
+  "claims": {
+    "features_required": [
+      "pty",
+      "fs_watch",
+      "tunnel.forward",
+      "driver",
+      "a11y",
+      "background_input",
+      "desktop_stream",
+      "window_stream",
+      "h264_sw",
+      "windows",
+      "launch_app",
+      "clipboard.text",
+      "presence",
+      "presence.cursor_shape",
+      "audio.desktop",
+      "audio.uplink",
+      "audio.opus",
+      "volume.mount"
+    ],
+    "features_optional": [
+      "quic_media",
+      "hotspot",
+      "exit",
+      "host_ports",
+      "process.services",
+      "relay_attach",
+      "h264_hw",
+      "audio.per_app",
+      "clipboard.files",
+      "clipboard.image",
+      "teleport.*",
+      "process.exec_ledger",
+      "files.multipart",
+      "fs.run_as",
+      "fs.xattr",
+      "process.run_as",
+      "volume.binds",
+      "driver.sealed_call",
+      "spawn"
+    ],
+    "features_not_applicable": [],
+    "feature_attributes": {
+      "presence.cursor_shape": {
+        "hit_test": "atspi",
+        "system": "xfixes",
+        "probe": "xtest"
+      }
+    },
+    "codecs_required": ["openh264"],
+    "auth_modes": ["local"],
+    "apps": {
+      "gnome-shell": {
+        "argv": ["gnome-shell", "--version"],
+        "expect": "GNOME Shell 51\\."
+      }
+    },
+    "tools": {
+      "node": {
+        "argv": ["node", "--version"],
+        "expect": "^v26\\."
+      },
+      "pnpm": {
+        "argv": ["pnpm", "--version"],
+        "expect": "^11\\.11\\.0$"
+      },
+      "python3": ["python3", "--version"]
+    },
+    "launch_app": {
+      "app": "/usr/bin/xterm",
+      "args": ["-title", "CUA Doctor launch probe", "-e", "/bin/sh"],
+      "window_match": "CUA Doctor launch probe",
+      "timeout_s": 30
+    },
+    "resources": {
+      "min_memory_mib": 1024,
+      "min_shm_mib": 256,
+      "min_disk_gib": 2
+    },
+    "dns_probe": "fedoraproject.org",
+    "av_skew_budget_ms": {
+      "gvisor": 80,
+      "container": 40,
+      "vm": 40
+    }
+  }
+}

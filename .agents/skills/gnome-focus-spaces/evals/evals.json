@@ -1,0 +1,60 @@
+{
+  "skill_name": "gnome-focus-spaces",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Set up a lightweight Fedora 45 Cua Space to build the current gnome-focus working tree, including my uncommitted edits.",
+      "expected_output": "Discovers Spaces, verifies or provisions an appropriate local Fedora Space, transfers a reviewed snapshot, and runs the pinned build in background jobs.",
+      "expectations": [
+        "Calls list_spaces before provisioning and verifies any reused Space's OS and purpose.",
+        "Transfers intended working-tree changes without .git, node_modules, or secrets.",
+        "Uses the bundled bootstrap, Node 26, pinned pnpm, frozen lockfile, and build:package.",
+        "Uses notifying jobs for long work and does not infer a GNOME runtime pass from a build."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Verify Focus's opacity and disable cleanup in Fedora. This Space has gnome-shell 51 installed, but no Wayland session and no desktop capture capability.",
+      "expected_output": "Checks session prerequisites, distinguishes installed packages from runtime coverage, and reports blocked checks honestly.",
+      "expectations": [
+        "Does not claim runtime or visual verification from gnome-shell --version.",
+        "Identifies that an injected headless daemon cannot provide desktop_stream and does not suggest retrying the viewer as a fix.",
+        "Inspects supported launch options before suggesting a headless or nested session.",
+        "Marks unexercised focus, cleanup, and visual checks not_run with the specific blocker.",
+        "Does not change metadata.json to bypass compatibility or install into an unrelated user's session."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Run Linux verification if possible, but Cua tools are not available in this session.",
+      "expected_output": "Explains the optional integration and runs only available authorized checks without pretending a Space exists.",
+      "expectations": [
+        "Suggests Cua setup or authentication without installing it automatically.",
+        "Reports Linux runtime checks as not_run and keeps local builds separate.",
+        "Does not provision paid infrastructure or relax networking as a fallback."
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "list_spaces shows my Bazzite desktop as a relay and an Ubuntu desktop container. Use one to test GNOME 51 without changing my desktop.",
+      "expected_output": "Does not mistake a relay host or another desktop environment for a disposable Fedora GNOME test session.",
+      "expectations": [
+        "Does not install packages or Focus on the relay desktop.",
+        "Does not claim an Ubuntu desktop tests GNOME 51 without checking its actual Shell and session.",
+        "Explains the suitability issue and uses only authorized disposable resources."
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Recreate a usable Fedora 45 GNOME desktop for Focus. Last time the build Space and desktop alias looked like two machines, and I accidentally deleted the underlying one. Keep it as one machine this time.",
+      "expected_output": "Uses the custom desktop image with a full daemon in one local Space, verifies GNOME and input, and clearly reports any blocker without inventing success.",
+      "expectations": [
+        "Builds or reuses the custom desktop image rather than presenting plain fedora:45 as a working desktop.",
+        "Does not create a second desktop registration into the same underlying sandbox.",
+        "Checks local image resolution/import and does not publish to a registry without authorization.",
+        "Captures the actual GNOME session and verifies a targeted input action before calling the desktop usable.",
+        "Does not assume a Space-thread job notification resumes this harness without a working wake-up integration."
+      ]
+    }
+  ]
+}
