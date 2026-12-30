@@ -427,7 +427,21 @@ export class GnomeFocusManager {
     // Keep the previous focus effects until the focused actor draws. An unrelated
     // window can draw first and should receive its own inactive effects immediately.
     if (!focused_actor) {
-      if (newly_ready_actor && newly_ready_actor.get_meta_window() !== focused_window) {
+      if (!newly_ready_actor) {
+        // The focused actor is still pending. Reconcile other ready actors now
+        // while preserving the previous active actor until the focused one draws.
+        for (const window_actor of window_actors) {
+          if (window_actor === this.active_window_actor) {
+            continue;
+          }
+
+          this.update_inactive_window_actor(window_actor);
+        }
+
+        return;
+      }
+
+      if (newly_ready_actor.get_meta_window() !== focused_window) {
         this.update_inactive_window_actor(newly_ready_actor);
       }
 
