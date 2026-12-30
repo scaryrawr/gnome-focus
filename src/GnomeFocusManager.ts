@@ -42,7 +42,7 @@ function is_desktop_icons_window(window: Meta.Window): boolean {
   return title?.startsWith('Desktop Icons ') || DING_WINDOW_TITLE.test(title ?? '');
 }
 
-export function is_valid_window_type(window: Meta.Window): boolean {
+function is_valid_window_type(window: Meta.Window): boolean {
   return WINDOW_TYPES.includes(window.get_window_type());
 }
 
@@ -68,7 +68,7 @@ export class GnomeFocusManager {
     readonly settings: FocusSettings,
     readonly legacy_special_focus: string[] | undefined,
     readonly legacy_ignore_inactive: string[] | undefined,
-    readonly pending_window_actors: ReadonlySet<Meta.WindowActor>
+    private readonly pending_window_actors: ReadonlySet<Meta.WindowActor>
   ) {
     this.special_focus_windows = settings.special_focus_windows;
     this.excluded_windows = settings.excluded_windows;
@@ -85,6 +85,12 @@ export class GnomeFocusManager {
   static get_opacity_targets(window_actor: Meta.WindowActor): Clutter.Actor[] {
     const targets = window_actor.get_children();
     return targets.length > 0 ? targets : [window_actor];
+  }
+
+  private get_ready_window_actors(): Meta.WindowActor[] {
+    return global
+      .get_window_actors()
+      .filter(window_actor => !window_actor.is_destroyed() && !this.pending_window_actors.has(window_actor));
   }
 
   private get_owned_window_state(window_actor: Meta.WindowActor): OwnedWindowState {
@@ -343,7 +349,7 @@ export class GnomeFocusManager {
   };
 
   update_inactive_windows_opacity = (value: number): void => {
-    for (const window_actor of global.get_window_actors()) {
+    for (const window_actor of this.get_ready_window_actors()) {
       if (window_actor === this.active_window_actor || this.is_ignored(window_actor)) {
         continue;
       }
@@ -353,7 +359,7 @@ export class GnomeFocusManager {
   };
 
   update_is_background_blur = (blur: boolean): void => {
-    for (const window_actor of global.get_window_actors()) {
+    for (const window_actor of this.get_ready_window_actors()) {
       if (window_actor === this.active_window_actor || this.is_ignored(window_actor)) {
         continue;
       }
@@ -364,7 +370,7 @@ export class GnomeFocusManager {
 
   update_is_desaturate_enabled = (enabled: boolean): void => {
     const percentage = this.settings.desaturate_percentage;
-    for (const window_actor of global.get_window_actors()) {
+    for (const window_actor of this.get_ready_window_actors()) {
       if (window_actor === this.active_window_actor || this.is_ignored(window_actor)) {
         continue;
       }
@@ -375,7 +381,7 @@ export class GnomeFocusManager {
 
   update_desaturate_percentage = (percentage: number): void => {
     const enabled = this.settings.is_desaturate_enabled;
-    for (const window_actor of global.get_window_actors()) {
+    for (const window_actor of this.get_ready_window_actors()) {
       if (window_actor === this.active_window_actor || this.is_ignored(window_actor)) {
         continue;
       }
@@ -399,33 +405,46 @@ export class GnomeFocusManager {
   update_excluded_windows = (criteria: string[]): void => {
     this.excluded_windows = criteria;
 
-    for (const window_actor of global.get_window_actors()) {
-      if (!window_actor.is_destroyed() && this.is_ignored(window_actor)) {
+    for (const window_actor of this.get_ready_window_actors()) {
+      if (this.is_ignored(window_actor)) {
         this.restore_window_actor(window_actor);
       }
     }
 
-    this.refresh(this.pending_window_actors);
+    this.refresh();
   };
 
   /** Reconciles ready window actors with Mutter's current focus state. */
-  refresh = (pending_window_actors?: ReadonlySet<Meta.WindowActor>): void => {
+  refresh = (newly_ready_actor?: Meta.WindowActor): void => {
     const focused_window = global.display.focus_window;
     if (!focused_window) {
       return;
     }
 
-    const window_actors = global.get_window_actors();
-    const focused_actor = window_actors.find(
-      window_actor =>
-        !window_actor.is_destroyed() &&
-        !pending_window_actors?.has(window_actor) &&
-        window_actor.get_meta_window() === focused_window
-    );
+    const window_actors = this.get_ready_window_actors();
+    const focused_actor = window_actors.find(window_actor => window_actor.get_meta_window() === focused_window);
 
-    // Focus can change before Mutter draws a new actor. Preserve the current
-    // state until ::first-frame rather than partially applying a transition.
+    // Keep the previous focus effects until the focused actor draws. An unrelated
+    // window can draw first and should receive its own inactive effects immediately.
     if (!focused_actor) {
+      if (!newly_ready_actor) {
+        // The focused actor is still pending. Reconcile other ready actors now
+        // while preserving the previous active actor until the focused one draws.
+        for (const window_actor of window_actors) {
+          if (window_actor === this.active_window_actor) {
+            continue;
+          }
+
+          this.update_inactive_window_actor(window_actor);
+        }
+
+        return;
+      }
+
+      if (newly_ready_actor.get_meta_window() !== focused_window) {
+        this.update_inactive_window_actor(newly_ready_actor);
+      }
+
       return;
     }
 
@@ -439,7 +458,7 @@ export class GnomeFocusManager {
     }
 
     for (const window_actor of window_actors) {
-      if (window_actor === focused_actor || pending_window_actors?.has(window_actor)) {
+      if (window_actor === focused_actor) {
         continue;
       }
 
