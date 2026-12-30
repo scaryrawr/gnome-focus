@@ -69,6 +69,8 @@ export DISPLAY=$DISPLAY
 export XAUTHORITY=$XAUTHORITY
 export XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR
 export DBUS_SESSION_BUS_ADDRESS=$outer_bus
+export GDK_BACKEND=x11
+unset WAYLAND_DISPLAY AT_SPI_BUS_ADDRESS
 EOF
 
 # RPM-created seats must not falsely advertise logind in a container.
