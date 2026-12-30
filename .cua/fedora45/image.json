@@ -111,49 +111,28 @@
         "probe": "xtest"
       }
     },
-    "codecs_required": [
-      "openh264"
-    ],
-    "auth_modes": [
-      "local"
-    ],
+    "codecs_required": ["openh264"],
+    "auth_modes": ["local"],
     "apps": {
       "gnome-shell": {
-        "argv": [
-          "gnome-shell",
-          "--version"
-        ],
+        "argv": ["gnome-shell", "--version"],
         "expect": "GNOME Shell 51\\."
       }
     },
     "tools": {
       "node": {
-        "argv": [
-          "node",
-          "--version"
-        ],
+        "argv": ["node", "--version"],
         "expect": "^v26\\."
       },
       "pnpm": {
-        "argv": [
-          "pnpm",
-          "--version"
-        ],
+        "argv": ["pnpm", "--version"],
         "expect": "^11\\.11\\.0$"
       },
-      "python3": [
-        "python3",
-        "--version"
-      ]
+      "python3": ["python3", "--version"]
     },
     "launch_app": {
       "app": "/usr/bin/xterm",
-      "args": [
-        "-title",
-        "CUA Doctor launch probe",
-        "-e",
-        "/bin/sh"
-      ],
+      "args": ["-title", "CUA Doctor launch probe", "-e", "/bin/sh"],
       "window_match": "CUA Doctor launch probe",
       "timeout_s": 30
     },

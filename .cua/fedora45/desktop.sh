@@ -31,8 +31,9 @@ fi
 install -d -m 0755 /run/dbus /run/cua
 if [[ ! -s /etc/machine-id ]]; then dbus-uuidgen > /etc/machine-id; fi
 install -d -o cua -g cua -m 0700 "$XDG_RUNTIME_DIR"
-log_dir=/home/cua/.local/state/gnome-focus-space
-install -d -o cua -g cua /home/cua/.config /home/cua/.local /home/cua/.local/state /home/cua/.local/share "$log_dir"
+runuser -u cua -- install -d -m 0755 /home/cua/.config /home/cua/.local /home/cua/.local/state /home/cua/.local/share
+log_dir=/var/log/gnome-focus-space
+install -d -o root -g root -m 0755 "$log_dir"
 # A stopped container keeps /run on some runtimes. Only remove this
 # entrypoint's well-known stale sockets before starting any child process.
 for socket in /run/dbus/system_bus_socket "$XDG_RUNTIME_DIR/gnome-focus-outer-bus" \
@@ -55,14 +56,20 @@ unset CUA_ENV_TOKEN CUA_SPACESD_TOKEN CUA_GUESTD_TOKEN
 unset CUA_ENV_NO_DRIVER CUA_ENV_NO_DESKTOP AT_SPI_BUS_ADDRESS WAYLAND_DISPLAY
 # Official fixture launchers read the outer session, never inner GNOME or
 # Cua credentials. Keep this explicit even when called outside ProcessService.
-cat >"$XDG_RUNTIME_DIR/desktop.env" <<EOF
+runuser -u cua -- bash -c '
+  set -euo pipefail
+  umask 077
+  tmp=$(mktemp -- "$XDG_RUNTIME_DIR/desktop.env.XXXXXX")
+  trap "rm -f -- $tmp" EXIT
+  cat >"$tmp"
+  mv -fT -- "$tmp" "$XDG_RUNTIME_DIR/desktop.env"
+  trap - EXIT
+' <<EOF
 export DISPLAY=$DISPLAY
 export XAUTHORITY=$XAUTHORITY
 export XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR
 export DBUS_SESSION_BUS_ADDRESS=$outer_bus
 EOF
-chown cua:cua "$XDG_RUNTIME_DIR/desktop.env"
-chmod 0600 "$XDG_RUNTIME_DIR/desktop.env"
 
 # RPM-created seats must not falsely advertise logind in a container.
 if [[ -d /run/systemd/seats && ! -d /run/systemd/system ]]; then rmdir /run/systemd/seats; fi
