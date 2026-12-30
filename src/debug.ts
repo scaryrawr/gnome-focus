@@ -12,14 +12,14 @@ export function is_debug_enabled(): boolean {
   return debug_enabled;
 }
 
-/** Opt-in diagnostic line; GJS maps console.debug to GLib LEVEL_DEBUG. */
+/** Opt-in diagnostic line using message-level output visible in GNOME Shell. */
 export function debug_log(message: string): void {
   if (!debug_enabled) {
     return;
   }
 
-  // oxlint-disable-next-line no-console -- gjs.guide recommends console.debug for development diagnostics.
-  console.debug(`[Focus] ${message}`);
+  // oxlint-disable-next-line no-console -- console.log is visible in GNOME Shell without G_MESSAGES_DEBUG.
+  console.log(`[Focus] ${message}`);
 }
 
 /** Opt-in diagnostic line whose message is built only when logging is enabled. */
