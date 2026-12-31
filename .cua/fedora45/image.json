@@ -126,7 +126,7 @@
       },
       "pnpm": {
         "argv": ["pnpm", "--version"],
-        "expect": "^11\\.11\\.0$"
+        "expect": "^12\\.31\\.0$"
       },
       "python3": ["python3", "--version"]
     },

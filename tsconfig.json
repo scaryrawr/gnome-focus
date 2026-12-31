@@ -1,7 +1,9 @@
 {
   "compilerOptions": {
-    "target": "ESNext",
+    "target": "ES2023",
     "module": "NodeNext",
+    "noEmit": true,
+    "skipLibCheck": true,
     "strict": true,
     "noImplicitAny": true,
     "strictNullChecks": true,
@@ -16,7 +18,7 @@
     "noFallthroughCasesInSwitch": true,
     "forceConsistentCasingInFileNames": true,
     "moduleResolution": "NodeNext",
-    "lib": ["ESNext"]
+    "lib": ["ES2023"]
   },
   "include": ["src/**/*.ts"],
   "exclude": ["dist"]

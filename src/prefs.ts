@@ -3,7 +3,7 @@ import Gtk from 'gi://Gtk';
 
 import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import { FocusSettings, get_settings, normalize_window_criterion } from './settings.js';
+import { type FocusSettings, get_settings, normalize_window_criterion } from './settings.js';
 
 type PercentageRowOptions = {
   title: string;

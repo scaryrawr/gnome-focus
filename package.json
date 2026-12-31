@@ -6,14 +6,14 @@
   "private": true,
   "engines": {
     "node": "26.x",
-    "pnpm": "11.x"
+    "pnpm": "~12.31.0"
   },
   "scripts": {
     "build:meta": "node generate-metadata.js",
     "build:schemas": "node generate-schemas.js",
     "clean": "node clean.js",
     "lint:oxlint": "oxlint . --deny-warnings",
-    "typecheck": "tsgo --noEmit",
+    "typecheck": "tsrs --noEmit --fast",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "lint": "pnpm lint:oxlint && pnpm typecheck && pnpm format:check",
@@ -41,13 +41,12 @@
   },
   "homepage": "https://github.com/scaryrawr/gnome-focus#readme",
   "devDependencies": {
-    "@girs/clutter-18": "^4.1.0",
-    "@girs/gjs": "^4.1.0",
-    "@girs/gnome-shell": "^50.0.4",
-    "@typescript/native-preview": "7.0.0-dev.20260707.2",
-    "oxfmt": "^0.58.0",
-    "oxlint": "^1.73.0",
-    "rolldown": "^1.1.5"
+    "@girs/gjs": "^5.6.0",
+    "@girs/gnome-shell": "^51.0.1",
+    "oxfmt": "^0.85.0",
+    "oxlint": "^1.100.0",
+    "rolldown": "^1.6.0",
+    "tsrs": "^7.1.0"
   },
-  "packageManager": "pnpm@11.11.0"
+  "packageManager": "pnpm@12.31.0"
 }

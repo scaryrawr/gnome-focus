@@ -16,7 +16,7 @@ not a complete Fedora Workstation login or a substitute for testing on a real GN
   The local derivative is `gnome-focus-fedora45:dev`.
 - **Base already provides:** full `cua-spacesd` 0.28.3, the `cua` UID/GID 1000 user, root volume helper and the
   outer X11 desktop. Do not reinstall those or add a second desktop user in this derivative.
-- **Derived image adds:** GNOME Shell 51/Mutter devkit, GTK4/libadwaita, Node 26/pnpm 11, persistence/compression tools and
+- **Derived image adds:** GNOME Shell 51/Mutter devkit, GTK4/libadwaita, Node 26/pnpm 12, persistence/compression tools and
   the official Cua image manifest/fixtures. Python GObject/Cairo are present only because the official fixtures need them.
 - **Location:** local; start with 2 CPUs and 4096 MiB RAM.
 - **Suggested name:** `gnome-focus-fedora45`.
@@ -454,7 +454,7 @@ Once a compatible disposable GNOME session exists:
 1. Confirm its Shell major appears in `metadata.json`; Fedora 45 covers GNOME 51, not the separate GNOME 50 target.
 2. Build/package first, then run `bash /opt/gnome-focus/desktop.sh session pnpm package:install` as the session user.
    A ZIP built on the host can instead be transferred and installed with the session wrapper's `gnome-extensions
-install --force /absolute/path/to/extension.zip`; compile the installed schemas afterward.
+   install --force /absolute/path/to/extension.zip`; compile the installed schemas afterward.
 3. Stop/start the Space through Cua so it loads new extension JavaScript, or implement an explicitly owned
    nested-session restart. In this image, a required service exiting stops the desktop rather than leaving a
    misleading healthy daemon. Do not try to restart a Wayland Shell in place.

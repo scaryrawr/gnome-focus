@@ -4,8 +4,8 @@
   "features": {
     "ghcr.io/devcontainers/features/common-utils:2": {},
     "ghcr.io/devcontainers/features/node:1": {
-      "version": "22",
-      "pnpmVersion": "11.11.0"
+      "version": "26",
+      "pnpmVersion": "12.31.0"
     },
     "ghcr.io/devcontainers/features/sshd:1": {},
     "ghcr.io/devcontainers/features/github-cli:1": {}

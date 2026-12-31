@@ -1,5 +1,5 @@
 {
-  "cSpell.words": ["girs", "Oxfmt", "Oxlint", "prefs", "Rolldown", "tsgo"],
+  "cSpell.words": ["girs", "Oxfmt", "Oxlint", "prefs", "Rolldown", "tsrs"],
   "files.exclude": {
     "**/.git": true,
     "**/.svn": true,
