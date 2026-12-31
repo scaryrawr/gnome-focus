@@ -61,6 +61,7 @@ Building works on non-Linux systems, but local extension installation requires L
 Use Node.js 26 and the pnpm 12 version pinned in `package.json`.
 
 ```bash
+npm install --global corepack
 corepack enable
 pnpm install --frozen-lockfile
 ```
