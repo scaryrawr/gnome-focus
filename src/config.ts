@@ -2,6 +2,8 @@ import type { Extension } from '@girs/gnome-shell/extensions/extension';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
+import { debug_log } from './debug.js';
+
 type ExtensionMetadata = Extension['metadata'];
 
 type ConfigName = 'special_focus.json' | 'ignore_focus.json';
@@ -59,7 +61,11 @@ async function resolve_configuration_dir(
     if (cancellable.is_cancelled()) {
       return undefined;
     }
-    return file_type === Gio.FileType.DIRECTORY ? preferred_dir : legacy_dir;
+
+    const chosen_dir = file_type === Gio.FileType.DIRECTORY ? preferred_dir : legacy_dir;
+    debug_log(`config-dir path=${chosen_dir}`);
+
+    return chosen_dir;
   } catch (error) {
     if (is_io_error(error, Gio.IOErrorEnum.CANCELLED)) {
       return undefined;
@@ -108,7 +114,13 @@ export async function load_config(
     if (cancellable.is_cancelled()) {
       return undefined;
     }
-    return parse_config(content, file_path);
+
+    const parsed = parse_config(content, file_path);
+    if (parsed) {
+      debug_log(`config-loaded path=${file_path} entries=${parsed.length}`);
+    }
+
+    return parsed;
   } catch (error) {
     if (is_io_error(error, Gio.IOErrorEnum.CANCELLED) || is_io_error(error, Gio.IOErrorEnum.NOT_FOUND)) {
       return undefined;

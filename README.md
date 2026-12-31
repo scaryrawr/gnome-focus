@@ -88,3 +88,14 @@ pnpm build:package
 ```bash
 pnpm package:install
 ```
+
+### Debugging Window Timing
+
+Window timing logs are off by default. To enable them in a nested development session, start GNOME Shell with:
+
+```bash
+GNOME_FOCUS_DEBUG=1 dbus-run-session -- gnome-shell --devkit --wayland
+```
+
+Look for `[Focus]` debug lines in the Shell output. They show window creation, focus changes, and first frames
+using Mutter's session-local window IDs. They omit window titles and app names.

@@ -1,5 +1,7 @@
 import Gio from 'gi://Gio';
 
+import { debug_log } from './debug.js';
+
 type SettingsChangeEvents = {
   'focus-opacity': number;
   'special-opacity': number;
@@ -143,6 +145,7 @@ export class FocusSettings {
       stored_criteria.some((criterion, index) => criterion !== normalized_criteria[index])
     ) {
       this.settings.set_strv(key, normalized_criteria);
+      debug_log(`settings-rewritten key=${key} entries=${normalized_criteria.length}`);
     }
 
     return normalized_criteria;
