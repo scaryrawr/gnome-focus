@@ -123,7 +123,7 @@ export class GnomeFocusManager {
         }
         state.opacities.clear();
         this.owned_window_states.delete(actor);
-        if (this.active_window_actor === actor) {
+        if (was_active) {
           delete this.active_window_actor;
         }
       },
@@ -403,11 +403,9 @@ export class GnomeFocusManager {
       return;
     }
 
-    if (this.is_ignored(window_actor)) {
-      debug_log_lazy(
-        () =>
-          `inactive-skip ${window_identity(window_actor.get_meta_window())} reason=${this.ignore_reason(window_actor)}`
-      );
+    const ignore_reason = this.ignore_reason(window_actor);
+    if (ignore_reason !== undefined) {
+      debug_log_lazy(() => `inactive-skip ${window_identity(window_actor.get_meta_window())} reason=${ignore_reason}`);
 
       return;
     }
@@ -429,18 +427,12 @@ export class GnomeFocusManager {
     if (window_actor.is_destroyed()) {
       debug_log('active-skip destroyed');
 
-      delete this.active_window_actor;
-
       return;
     }
 
-    if (this.is_ignored(window_actor)) {
-      debug_log_lazy(
-        () =>
-          `active-skip ${window_identity(window_actor.get_meta_window())} reason=${this.ignore_reason(window_actor)}`
-      );
-
-      delete this.active_window_actor;
+    const ignore_reason = this.ignore_reason(window_actor);
+    if (ignore_reason !== undefined) {
+      debug_log_lazy(() => `active-skip ${window_identity(window_actor.get_meta_window())} reason=${ignore_reason}`);
 
       return;
     }
@@ -617,16 +609,16 @@ export class GnomeFocusManager {
       return;
     }
 
-    const focused_actor_is_ignored = this.is_ignored(focused_actor);
-    if (!is_valid_window_type(focused_window) && !focused_actor_is_ignored) {
+    const focused_ignore_reason = this.ignore_reason(focused_actor);
+    if (!is_valid_window_type(focused_window) && focused_ignore_reason === undefined) {
       debug_log_lazy(() => `refresh-skip invalid-window-type ${window_identity(focused_window)}`);
 
       return;
     }
 
-    if (focused_actor_is_ignored) {
+    if (focused_ignore_reason !== undefined) {
       debug_log_lazy(
-        () => `refresh-ignored-focused ${window_identity(focused_window)} reason=${this.ignore_reason(focused_actor)}`
+        () => `refresh-ignored-focused ${window_identity(focused_window)} reason=${focused_ignore_reason}`
       );
 
       this.restore_window_actor(focused_actor);
@@ -640,7 +632,7 @@ export class GnomeFocusManager {
       this.update_inactive_window_actor(window_actor);
     }
 
-    if (focused_actor_is_ignored) {
+    if (focused_ignore_reason !== undefined) {
       if (this.active_window_actor) {
         this.clear_active_window(false);
       }
