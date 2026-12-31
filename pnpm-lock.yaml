@@ -185,9 +185,6 @@ importers:
 
   .:
     devDependencies:
-      '@girs/clutter-51':
-        specifier: ^5.6.0
-        version: 5.6.0
       '@girs/gjs':
         specifier: ^5.6.0
         version: 5.6.0

@@ -41,7 +41,6 @@
   },
   "homepage": "https://github.com/scaryrawr/gnome-focus#readme",
   "devDependencies": {
-    "@girs/clutter-51": "^5.6.0",
     "@girs/gjs": "^5.6.0",
     "@girs/gnome-shell": "^51.0.1",
     "oxfmt": "^0.85.0",
