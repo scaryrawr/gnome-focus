@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "import"],
+  "plugins": ["typescript", "import", "promise", "unicorn"],
   "categories": {
     "correctness": "off"
   },
@@ -56,24 +56,101 @@
       "error",
       { "name": "Debugger", "message": "Internal GJS API." },
       { "name": "GIRepositoryGType", "message": "Internal GJS API." },
+      {
+        "name": "imports",
+        "message": "Use ES module imports; legacy imports.* can load deprecated modules and bypass process boundaries."
+      },
       { "name": "log", "message": "Use console.warn() or console.error() for actionable messages." },
       { "name": "logError", "message": "Use console.warn() or console.error()." },
+      {
+        "name": "pkg",
+        "message": "Legacy pkg is for standalone GJS programs; use ES modules and standard globals."
+      },
       { "name": "print", "message": "Use console.warn() or console.error() for actionable messages." },
-      { "name": "printerr", "message": "Use console.warn() or console.error()." }
+      { "name": "printerr", "message": "Use console.warn() or console.error()." },
+      { "name": "window", "message": "GJS has no browser window global; use GNOME Shell and GJS APIs." }
     ],
     "no-restricted-properties": [
       "error",
-      { "object": "imports", "property": "byteArray", "message": "Use TextEncoder and TextDecoder." },
-      { "object": "imports", "property": "lang", "message": "Use ES classes and native JavaScript APIs." },
-      { "object": "imports", "property": "mainloop", "message": "Use GLib sources or GJS timers." },
-      { "object": "imports", "property": "format", "message": "Use template strings." },
-      { "object": "pkg", "property": "initFormat", "message": "Use template strings." },
       { "object": "Lang", "property": "copyProperties", "message": "Use Object.assign()." },
       { "object": "Lang", "property": "bind", "message": "Use arrow functions or Function.prototype.bind()." },
       { "object": "Lang", "property": "Class", "message": "Use ES classes." },
       {
         "property": "run_dispose",
         "message": "Do not force GObject disposal without a justified exception and an explanatory comment."
+      },
+      {
+        "object": "Gdk",
+        "property": "Clipboard",
+        "message": "Clipboard access must be declared in the description and only occur after explicit user action."
+      },
+      {
+        "object": "Gtk",
+        "property": "Clipboard",
+        "message": "Clipboard access must be declared in the description and only occur after explicit user action."
+      },
+      {
+        "object": "Meta",
+        "property": "Selection",
+        "message": "Clipboard access must be declared in the description and only occur after explicit user action."
+      },
+      {
+        "object": "St",
+        "property": "Clipboard",
+        "message": "Clipboard access must be declared in the description and only occur after explicit user action."
+      },
+      {
+        "property": "get_clipboard",
+        "message": "Clipboard access must be declared in the description and only occur after explicit user action."
+      },
+      {
+        "property": "get_primary_clipboard",
+        "message": "Clipboard access must be declared in the description and only occur after explicit user action."
+      },
+      {
+        "object": "Gio",
+        "property": "Subprocess",
+        "message": "Spawning external processes is strongly discouraged by GNOME review guidelines; justify any exception."
+      },
+      {
+        "object": "Gio",
+        "property": "SubprocessLauncher",
+        "message": "Spawning external processes is strongly discouraged by GNOME review guidelines; justify any exception."
+      },
+      {
+        "object": "GLib",
+        "property": "spawn_async",
+        "message": "Spawning external processes is strongly discouraged by GNOME review guidelines; justify any exception."
+      },
+      {
+        "object": "GLib",
+        "property": "spawn_async_with_fds",
+        "message": "Spawning external processes is strongly discouraged by GNOME review guidelines; justify any exception."
+      },
+      {
+        "object": "GLib",
+        "property": "spawn_async_with_pipes",
+        "message": "Spawning external processes is strongly discouraged by GNOME review guidelines; justify any exception."
+      },
+      {
+        "object": "GLib",
+        "property": "spawn_async_with_pipes_and_fds",
+        "message": "Spawning external processes is strongly discouraged by GNOME review guidelines; justify any exception."
+      },
+      {
+        "object": "GLib",
+        "property": "spawn_command_line_async",
+        "message": "Spawning external processes is strongly discouraged by GNOME review guidelines; justify any exception."
+      },
+      {
+        "object": "GLib",
+        "property": "spawn_command_line_sync",
+        "message": "Spawning external processes is strongly discouraged by GNOME review guidelines; justify any exception."
+      },
+      {
+        "object": "GLib",
+        "property": "spawn_sync",
+        "message": "Spawning external processes is strongly discouraged by GNOME review guidelines; justify any exception."
       }
     ],
     "no-self-assign": "error",
@@ -101,21 +178,46 @@
     "require-yield": "error",
     "use-isnan": "error",
     "valid-typeof": "error",
+    "eqeqeq": ["error", "smart"],
     "no-array-constructor": "error",
+    "no-await-in-loop": "error",
+    "no-caller": "error",
+    "no-eval": "error",
+    "no-extend-native": "error",
+    "no-implied-eval": "error",
+    "no-loop-func": "error",
+    "no-new-func": "error",
+    "no-new-wrappers": "error",
+    "no-proto": "error",
+    "no-return-assign": "error",
+    "no-script-url": "error",
+    "no-shadow": "error",
+    "no-throw-literal": "error",
     "no-unused-expressions": "error",
     "no-var": "error",
     "prefer-const": "error",
+    "prefer-promise-reject-errors": "error",
     "prefer-rest-params": "error",
     "prefer-spread": "error",
-    "import/namespace": "error",
     "import/default": "error",
     "import/export": "error",
+    "import/extensions": ["error", "always", { "ignorePackages": true, "checkTypeImports": true }],
     "import/named": "error",
+    "import/namespace": "error",
+    "import/no-cycle": "error",
+    "import/no-duplicates": "warn",
     "import/no-named-as-default": "warn",
     "import/no-named-as-default-member": "warn",
-    "import/no-duplicates": "warn",
+    "import/no-self-import": "error",
     "no-duplicate-imports": "error",
+    "promise/no-multiple-resolved": "error",
+    "promise/no-return-in-finally": "error",
+    "promise/no-return-wrap": "error",
+    "promise/param-names": "error",
+    "promise/prefer-await-to-then": "error",
+    "promise/valid-params": "error",
     "typescript/ban-ts-comment": "error",
+    "typescript/consistent-type-imports": "error",
     "typescript/no-duplicate-enum-values": "error",
     "typescript/no-empty-object-type": "error",
     "typescript/no-explicit-any": "error",
@@ -131,7 +233,9 @@
     "typescript/no-wrapper-object-types": "error",
     "typescript/prefer-as-const": "error",
     "typescript/prefer-namespace-keyword": "error",
-    "typescript/triple-slash-reference": "error"
+    "typescript/triple-slash-reference": "error",
+    "unicorn/no-instanceof-array": "error",
+    "unicorn/throw-new-error": "error"
   },
   "overrides": [
     {
@@ -142,9 +246,9 @@
           {
             "patterns": [
               {
-                "regex": "^gi://(Adw|Gdk|Gtk|Clutter|Meta|Shell|St)(\\?.*)?$",
+                "regex": "^gi://(?:Adw|Gdk|Gtk|Clutter|Meta|Shell|St)[A-Za-z0-9_]*(?:\\?.*)?$",
                 "allowTypeImports": true,
-                "message": "Shared modules must not load GTK or GNOME Shell libraries."
+                "message": "Shared modules must not load GTK-family or GNOME Shell libraries."
               },
               {
                 "group": ["resource:///org/gnome/shell/**", "resource:///org/gnome/Shell/Extensions/**"],
@@ -165,9 +269,9 @@
           {
             "patterns": [
               {
-                "regex": "^gi://(Adw|Gdk|Gtk)(\\?.*)?$",
+                "regex": "^gi://(?:Adw|Gdk|Gtk)[A-Za-z0-9_]*(?:\\?.*)?$",
                 "allowTypeImports": true,
-                "message": "GTK libraries must not be loaded in the GNOME Shell process."
+                "message": "GTK-family libraries must not be loaded in the GNOME Shell process."
               },
               {
                 "group": ["resource:///org/gnome/Shell/Extensions/**"],
@@ -188,7 +292,7 @@
           {
             "patterns": [
               {
-                "regex": "^gi://(Clutter|Meta|Shell|St)(\\?.*)?$",
+                "regex": "^gi://(?:Clutter|Meta|Shell|St)[A-Za-z0-9_]*(?:\\?.*)?$",
                 "allowTypeImports": true,
                 "message": "GNOME Shell libraries must not be loaded in the preferences process."
               },

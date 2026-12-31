@@ -454,7 +454,7 @@ Once a compatible disposable GNOME session exists:
 1. Confirm its Shell major appears in `metadata.json`; Fedora 45 covers GNOME 51, not the separate GNOME 50 target.
 2. Build/package first, then run `bash /opt/gnome-focus/desktop.sh session pnpm package:install` as the session user.
    A ZIP built on the host can instead be transferred and installed with the session wrapper's `gnome-extensions
-install --force /absolute/path/to/extension.zip`; compile the installed schemas afterward.
+   install --force /absolute/path/to/extension.zip`; compile the installed schemas afterward.
 3. Stop/start the Space through Cua so it loads new extension JavaScript, or implement an explicitly owned
    nested-session restart. In this image, a required service exiting stops the desktop rather than leaving a
    misleading healthy daemon. Do not try to restart a Wayland Shell in place.

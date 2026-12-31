@@ -14,7 +14,7 @@ Use Node 26 and pnpm 11, matching CI. `package.json` pins the exact package-mana
 all dependency and script commands.
 
 - `pnpm install --frozen-lockfile` installs exactly the locked dependencies.
-- `pnpm lint` runs Oxlint, the pinned native `tsgo` type checker, and Oxfmt's formatting check.
+- `pnpm lint` runs Oxlint, the `tsrs` type checker, and Oxfmt's formatting check.
 - `pnpm build` runs lint, bundles both entrypoints with Rolldown, and copies metadata and schemas into `dist/`.
 - `pnpm build:package` performs a clean build and creates the uploadable extension ZIP; this is the pull-request CI check.
 - `pnpm package:install` builds and replaces the local extension at `~/.local/share/gnome-shell/extensions/focus@scaryrawr.github.io`.
@@ -29,8 +29,15 @@ not yet implement the naming-convention rule, so reviewers must enforce these na
 
 Oxlint enables the supported recommended TypeScript and import safeguards, including nursery
 `import/named` and `import/export`. Import resolver settings and `import/no-unresolved` cannot safely resolve
-GJS `gi://` and `resource://` specifiers, so they are not enforced; `tsgo` and Rolldown still validate local
-module imports. Source imports use `.js` extensions because Rolldown emits ES modules for GJS.
+GJS `gi://` and `resource://` specifiers, so they are not enforced; `tsrs` and Rolldown still validate local
+module imports. Source imports use `.js` extensions (enforced by `import/extensions`) because Rolldown emits
+ES modules for GJS. Type-only imports must use `import type` or inline `type` specifiers so they are erased
+before GJS can load runtime modules.
+
+Oxlint also enforces GNOME review safeguards: it rejects dynamic code evaluation, native prototype patching,
+legacy `imports`/`pkg` modules, browser globals, subprocess spawning, and clipboard access. Clipboard use
+requires a matching description update and explicit user action. `run_dispose()` and other restricted APIs
+require a justified inline exception.
 
 Treat the entrypoints as separate processes: Shell code may import `Clutter`, `Meta`, `Shell`, and `St`, while preferences may import GTK4 and Adwaita. Never cross those library sets.
 

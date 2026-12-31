@@ -2,7 +2,7 @@ import Meta from 'gi://Meta';
 import Clutter from 'gi://Clutter';
 
 import { debug_log, debug_log_lazy, is_debug_enabled, window_identity } from './debug.js';
-import { FocusSettings } from './settings.js';
+import type { FocusSettings } from './settings.js';
 
 /** 100% opacity value */
 const DEFAULT_OPACITY = 255;
