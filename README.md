@@ -53,12 +53,12 @@ appearance:
 
 ## Repo Guide
 
-The build uses [GJS type definitions](https://gjsify.org/), Rolldown, Oxlint, native TypeScript, and Oxfmt.
+The build uses [GJS type definitions](https://gjsify.org/), Rolldown, Oxlint, [tsrs](https://www.npmjs.com/package/tsrs), and Oxfmt.
 Building works on non-Linux systems, but local extension installation requires Linux and GNOME Shell.
 
 ### Prerequisites
 
-Use Node.js 22 and the pnpm 11 version pinned in `package.json`.
+Use Node.js 26 and the pnpm 12 version pinned in `package.json`.
 
 ```bash
 corepack enable

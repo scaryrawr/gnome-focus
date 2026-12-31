@@ -16,7 +16,7 @@ not a complete Fedora Workstation login or a substitute for testing on a real GN
   The local derivative is `gnome-focus-fedora45:dev`.
 - **Base already provides:** full `cua-spacesd` 0.28.3, the `cua` UID/GID 1000 user, root volume helper and the
   outer X11 desktop. Do not reinstall those or add a second desktop user in this derivative.
-- **Derived image adds:** GNOME Shell 51/Mutter devkit, GTK4/libadwaita, Node 26/pnpm 11, persistence/compression tools and
+- **Derived image adds:** GNOME Shell 51/Mutter devkit, GTK4/libadwaita, Node 26/pnpm 12, persistence/compression tools and
   the official Cua image manifest/fixtures. Python GObject/Cairo are present only because the official fixtures need them.
 - **Location:** local; start with 2 CPUs and 4096 MiB RAM.
 - **Suggested name:** `gnome-focus-fedora45`.

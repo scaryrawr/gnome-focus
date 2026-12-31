@@ -28,8 +28,8 @@ if [ ! -r package.json ]; then
 fi
 pnpm_version=$(sed -n 's/.*"packageManager": "pnpm@\([^"]*\)".*/\1/p' package.json)
 case "$pnpm_version" in
-  11.*) ;;
-  *) echo 'Expected package.json to pin pnpm 11; review the bootstrap for toolchain changes.' >&2; exit 1 ;;
+  12.*) ;;
+  *) echo 'Expected package.json to pin pnpm 12; review the bootstrap for toolchain changes.' >&2; exit 1 ;;
 esac
 
 # gVisor does not support RPM file capabilities. Suppress those metadata writes

@@ -4,7 +4,7 @@
 FROM ghcr.io/scaryrawr/fedora-base/cua:45@sha256:eb792a4e092d099c05eaca756e2868bdc52c8acd943443b614635896008529ad
 
 ARG TARGETARCH
-ARG PNPM_VERSION=11.11.0
+ARG PNPM_VERSION=12.31.0
 LABEL ai.cua.spacesd="true" \
       ai.cua.env-driver="true" \
       ai.cua.image.os="linux" \
